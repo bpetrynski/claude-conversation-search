@@ -1,0 +1,16 @@
+# macOS
+.DS_Store
+
+# Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Development helpers (not needed to run extension)
+create-icons.py
+generate-icons.html
+
+# Packaged extension
+*.zip
+*.crx
