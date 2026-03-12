@@ -16,14 +16,25 @@
   font-size: 14px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   box-shadow: -2px 0 8px rgba(0, 0, 0, 0.15);
-  transition: background 0.2s, transform 0.2s;
+  transition: background 0.2s, right 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+#claude-search-toggle svg {
+  transform: rotate(90deg);
+}
+
+#claude-search-toggle span {
   writing-mode: vertical-rl;
   text-orientation: mixed;
 }
 
 #claude-search-toggle:hover {
   background: #b45309;
-  transform: translateY(-50%) translateX(-2px);
+  transform: translateY(-50%);
 }
 
 #claude-search-toggle.drawer-open {
@@ -118,7 +129,7 @@
   align-items: center;
   padding: 10px 20px;
   background: #f5f5f4;
-  border-bottom: 1px solid #e7e5e4;
+  border-top: 1px solid #e7e5e4;
   font-size: 12px;
   color: #78716c;
   flex-shrink: 0;
@@ -160,6 +171,40 @@
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
+}
+
+/* Sort bar */
+.search-sort-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px;
+  background: white;
+  border-bottom: 1px solid #e7e5e4;
+  font-size: 12px;
+  color: #57534e;
+  flex-shrink: 0;
+}
+
+.search-sort-bar label {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.search-sort-bar select {
+  flex: 1;
+  padding: 4px 8px;
+  border: 1px solid #d6d3d1;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #1c1917;
+  background: white;
+  outline: none;
+  cursor: pointer;
+}
+
+.search-sort-bar select:focus {
+  border-color: #d97706;
 }
 
 /* Results container */
@@ -281,7 +326,8 @@
 .sync-progress {
   padding: 16px 20px;
   background: #fffbeb;
-  border-bottom: 1px solid #fde68a;
+  border-top: 1px solid #fde68a;
+  flex-shrink: 0;
 }
 
 .sync-progress-bar {

@@ -195,7 +195,7 @@ class ConversationStorage {
   async search(query, options = {}) {
     await this.ensureReady();
 
-    const { limit = 50 } = options;
+    const { limit = 50, sortBy = 'relevance' } = options;
     const searchTerms = query.toLowerCase().split(/\s+/).filter(t => t.length > 0);
 
     if (searchTerms.length === 0) {
@@ -226,13 +226,30 @@ class ConversationStorage {
       }
     }
 
-    // Sort by relevance (match count) then by date
-    results.sort((a, b) => {
-      if (b.matchCount !== a.matchCount) {
-        return b.matchCount - a.matchCount;
-      }
-      return new Date(b.updated_at) - new Date(a.updated_at);
-    });
+    // Sort results
+    switch (sortBy) {
+      case 'created-desc':
+        results.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        break;
+      case 'created-asc':
+        results.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+        break;
+      case 'modified-desc':
+        results.sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+        break;
+      case 'modified-asc':
+        results.sort((a, b) => new Date(a.updated_at) - new Date(b.updated_at));
+        break;
+      case 'relevance':
+      default:
+        results.sort((a, b) => {
+          if (b.matchCount !== a.matchCount) {
+            return b.matchCount - a.matchCount;
+          }
+          return new Date(b.updated_at) - new Date(a.updated_at);
+        });
+        break;
+    }
 
     return results.slice(0, limit);
   }
