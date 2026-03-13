@@ -14,6 +14,7 @@
   let isSyncing = false;
   let searchTimeout = null;
   let currentSearchQuery = '';
+  let currentSortOrder = 'relevance';
 
   // Get organization ID from cookies
   function getOrganizationId() {
@@ -56,11 +57,11 @@
   function createDrawerHTML() {
     return `
       <button id="claude-search-toggle" title="Search conversations (Ctrl+Shift+F)">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="11" cy="11" r="8"></circle>
           <path d="m21 21-4.3-4.3"></path>
         </svg>
-        Search
+        <span>Search</span>
       </button>
       <div id="claude-search-drawer">
         <div class="search-drawer-header">
@@ -82,6 +83,32 @@
             Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> to toggle
           </div>
         </div>
+        <div class="search-sort-bar" id="search-sort-bar" style="display: none;">
+          <label for="sort-order">Sort by:</label>
+          <select id="sort-order">
+            <option value="relevance">Relevance</option>
+            <option value="created-desc">Date Created (newest first)</option>
+            <option value="created-asc">Date Created (oldest first)</option>
+            <option value="modified-desc">Date Modified (newest first)</option>
+            <option value="modified-asc">Date Modified (oldest first)</option>
+          </select>
+        </div>
+        <div class="search-results" id="search-results">
+          <div class="search-empty-state" id="initial-state">
+            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <h3>Search your conversations</h3>
+            <p>Type to search across all your Claude conversations. Results will appear here.</p>
+          </div>
+        </div>
+        <div id="sync-progress" class="sync-progress" style="display: none;">
+          <div class="sync-progress-bar">
+            <div class="sync-progress-fill" id="sync-progress-fill" style="width: 0%"></div>
+          </div>
+          <div class="sync-progress-text" id="sync-progress-text">Syncing...</div>
+        </div>
         <div class="search-stats" id="search-stats">
           <span class="search-stats-count" id="stats-count">Loading...</span>
           <button class="sync-button" id="sync-button">
@@ -93,22 +120,6 @@
             </svg>
             Sync
           </button>
-        </div>
-        <div id="sync-progress" class="sync-progress" style="display: none;">
-          <div class="sync-progress-bar">
-            <div class="sync-progress-fill" id="sync-progress-fill" style="width: 0%"></div>
-          </div>
-          <div class="sync-progress-text" id="sync-progress-text">Syncing...</div>
-        </div>
-        <div class="search-results" id="search-results">
-          <div class="search-empty-state" id="initial-state">
-            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8"></circle>
-              <path d="m21 21-4.3-4.3"></path>
-            </svg>
-            <h3>Search your conversations</h3>
-            <p>Type to search across all your Claude conversations. Results will appear here.</p>
-          </div>
         </div>
         <div class="search-settings">
           <div class="settings-row">
@@ -140,10 +151,19 @@
     const syncButton = document.getElementById('sync-button');
     const clearCacheBtn = document.getElementById('clear-cache-btn');
 
+    const sortOrder = document.getElementById('sort-order');
+
     toggle.addEventListener('click', toggleDrawer);
 
     searchInput.addEventListener('input', (e) => {
       handleSearchInput(e.target.value);
+    });
+
+    sortOrder.addEventListener('change', (e) => {
+      currentSortOrder = e.target.value;
+      if (currentSearchQuery.trim()) {
+        performSearch(currentSearchQuery);
+      }
     });
 
     syncButton.addEventListener('click', () => {
@@ -292,13 +312,16 @@
     if (query !== currentSearchQuery) return;
 
     try {
-      const results = await window.conversationStorage.search(query);
+      const results = await window.conversationStorage.search(query, { sortBy: currentSortOrder });
 
       if (query !== currentSearchQuery) return;
 
+      const sortBar = document.getElementById('search-sort-bar');
       if (results.length === 0) {
+        sortBar.style.display = 'none';
         showNoResultsState(query);
       } else {
+        sortBar.style.display = '';
         displayResults(results, query);
       }
     } catch (error) {
@@ -361,6 +384,7 @@
 
   // Show initial state
   function showInitialState() {
+    document.getElementById('search-sort-bar').style.display = 'none';
     const container = document.getElementById('search-results');
     container.innerHTML = `
       <div class="search-empty-state">
