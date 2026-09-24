@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Conversation Search
 // @namespace    https://github.com/bpetrynski/claude-conversation-search
-// @version      1.0.0
+// @version      1.0.1
 // @description  Full-text search across your Claude conversations with local caching
 // @match        https://claude.ai/*
 // @run-at       document-idle
@@ -21,7 +21,8 @@
     module.exports = {
       isMacPlatform: api.isMacPlatform,
       isToggleShortcut: api.isToggleShortcut,
-      getToggleShortcutLabel: api.getToggleShortcutLabel
+      getToggleShortcutLabel: api.getToggleShortcutLabel,
+      getMessageTextParts: api.getMessageTextParts
     };
   }
 
@@ -62,6 +63,37 @@
     }
 
     return 'Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> to toggle';
+  }
+
+  // Single source of truth for what counts as a message's searchable text,
+  // shared by indexing and per-message match counting so they never diverge.
+  function getMessageTextParts(message) {
+    const parts = [];
+
+    if (message?.text) {
+      parts.push(message.text);
+    }
+
+    if (Array.isArray(message?.content)) {
+      for (const content of message.content) {
+        if (content.type === 'text' && content.text) {
+          parts.push(content.text);
+        }
+      }
+    }
+
+    if (Array.isArray(message?.attachments)) {
+      for (const attachment of message.attachments) {
+        if (attachment.file_name) {
+          parts.push(attachment.file_name);
+        }
+        if (attachment.extracted_content) {
+          parts.push(attachment.extracted_content);
+        }
+      }
+    }
+
+    return [...new Set(parts)];
   }
 
   function bootstrap() {
@@ -623,28 +655,7 @@
 
         if (conversation.chat_messages) {
           for (const message of conversation.chat_messages) {
-            if (message.text) {
-              textParts.push(message.text);
-            }
-
-            if (message.content && Array.isArray(message.content)) {
-              for (const content of message.content) {
-                if (content.type === 'text' && content.text) {
-                  textParts.push(content.text);
-                }
-              }
-            }
-
-            if (message.attachments) {
-              for (const attachment of message.attachments) {
-                if (attachment.file_name) {
-                  textParts.push(attachment.file_name);
-                }
-                if (attachment.extracted_content) {
-                  textParts.push(attachment.extracted_content);
-                }
-              }
-            }
+            textParts.push(...getMessageTextParts(message));
           }
         }
 
@@ -781,16 +792,7 @@
         }
 
         for (const message of conversation.chat_messages) {
-          let messageText = '';
-
-          if (message.text) {
-            messageText = message.text;
-          } else if (message.content && Array.isArray(message.content)) {
-            messageText = message.content
-              .filter((content) => content.type === 'text')
-              .map((content) => content.text)
-              .join(' ');
-          }
+          const messageText = getMessageTextParts(message).join(' ');
 
           const lowerText = messageText.toLowerCase();
           const hasMatch = searchTerms.some((term) => lowerText.includes(term));
@@ -1434,6 +1436,7 @@
     isMacPlatform,
     isToggleShortcut,
     getToggleShortcutLabel,
+    getMessageTextParts,
     bootstrap
   };
 });

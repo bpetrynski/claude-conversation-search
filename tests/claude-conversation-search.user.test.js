@@ -50,3 +50,25 @@ test('shortcut helpers switch between Ctrl and Cmd correctly', () => {
     false
   );
 });
+
+test('message text parts cover content blocks and attachments, not just message.text', () => {
+  const { getMessageTextParts } = require(scriptPath);
+
+  const parts = getMessageTextParts({
+    text: 'Sample message',
+    content: [
+      { type: 'text', text: 'Sample message' },
+      { type: 'text', text: 'Second block' },
+      { type: 'tool_use', input: {} }
+    ],
+    attachments: [{ file_name: 'sample.txt', extracted_content: 'Attachment body' }]
+  });
+
+  assert.deepEqual(parts, [
+    'Sample message',
+    'Second block',
+    'sample.txt',
+    'Attachment body'
+  ]);
+  assert.deepEqual(getMessageTextParts({}), []);
+});
