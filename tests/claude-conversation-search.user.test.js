@@ -72,3 +72,27 @@ test('message text parts cover content blocks and attachments, not just message.
   ]);
   assert.deepEqual(getMessageTextParts({}), []);
 });
+
+test('word-start matching prefers whole words and prefixes over mid-word hits', () => {
+  const { findWordStartIndex } = require(scriptPath);
+
+  assert.equal(findWordStartIndex('port mapping', 'port'), 0);
+  assert.equal(findWordStartIndex('open the port now', 'port'), 9);
+  assert.equal(findWordStartIndex('(port)', 'port'), 1);
+  assert.equal(findWordStartIndex('import { x }', 'port'), -1);
+  assert.equal(findWordStartIndex('report support', 'port'), -1);
+  assert.equal(findWordStartIndex('the configuration', 'config'), 4);
+  assert.equal(findWordStartIndex('zażółć ąę', 'ąę'), 7);
+  assert.equal(findWordStartIndex('test (1+1)', '(1+1)'), 5);
+});
+
+test('relevance puts title and word-start hits ahead of raw substring counts', () => {
+  const { compareByRelevance } = require(scriptPath);
+
+  const substringHeavy = { name: 'Substring hits', titleMatchCount: 0, wordMatchCount: 0, matchCount: 20, updated_at: '2020-01-03' };
+  const wordHits = { name: 'Word hits', titleMatchCount: 0, wordMatchCount: 2, matchCount: 2, updated_at: '2020-01-02' };
+  const titleHit = { name: 'Title hit', titleMatchCount: 1, wordMatchCount: 1, matchCount: 3, updated_at: '2020-01-01' };
+
+  const sorted = [substringHeavy, wordHits, titleHit].sort(compareByRelevance);
+  assert.deepEqual(sorted.map((result) => result.name), ['Title hit', 'Word hits', 'Substring hits']);
+});

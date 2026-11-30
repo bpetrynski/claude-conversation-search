@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Conversation Search
 // @namespace    https://github.com/bpetrynski/claude-conversation-search
-// @version      1.0.1
+// @version      1.0.2
 // @description  Full-text search across your Claude conversations with local caching
 // @match        https://claude.ai/*
 // @run-at       document-idle
@@ -22,7 +22,9 @@
       isMacPlatform: api.isMacPlatform,
       isToggleShortcut: api.isToggleShortcut,
       getToggleShortcutLabel: api.getToggleShortcutLabel,
-      getMessageTextParts: api.getMessageTextParts
+      getMessageTextParts: api.getMessageTextParts,
+      findWordStartIndex: api.findWordStartIndex,
+      compareByRelevance: api.compareByRelevance
     };
   }
 
@@ -94,6 +96,25 @@
     }
 
     return [...new Set(parts)];
+  }
+
+  function escapeRegExp(string) {
+    return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  // Index of the first occurrence of `term` at the start of a word, or -1.
+  // Ranks "port" above "import"/"report" while keeping prefix search for
+  // longer or inflected words ("config" -> "configuration").
+  function findWordStartIndex(lowerText, term) {
+    const match = new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(term)}`, 'u').exec(lowerText);
+    return match ? match.index + match[1].length : -1;
+  }
+
+  function compareByRelevance(a, b) {
+    return (b.titleMatchCount - a.titleMatchCount)
+      || (b.wordMatchCount - a.wordMatchCount)
+      || (b.matchCount - a.matchCount)
+      || (new Date(b.updated_at) - new Date(a.updated_at));
   }
 
   function bootstrap() {
@@ -745,14 +766,18 @@
 
           if (allTermsMatch) {
             const matchingMessages = this.findMatchingMessages(conversation, searchTerms);
+            const name = conversation.name || 'Untitled';
+            const lowerName = name.toLowerCase();
 
             results.push({
               uuid: conversation.uuid,
-              name: conversation.name || 'Untitled',
+              name,
               created_at: conversation.created_at,
               updated_at: conversation.updated_at,
               matchingMessages,
-              matchCount: matchingMessages.length
+              matchCount: matchingMessages.length,
+              wordMatchCount: matchingMessages.filter((match) => match.wordMatch).length,
+              titleMatchCount: searchTerms.filter((term) => findWordStartIndex(lowerName, term) !== -1).length
             });
           }
         }
@@ -772,12 +797,7 @@
             break;
           case 'relevance':
           default:
-            results.sort((a, b) => {
-              if (b.matchCount !== a.matchCount) {
-                return b.matchCount - a.matchCount;
-              }
-              return new Date(b.updated_at) - new Date(a.updated_at);
-            });
+            results.sort(compareByRelevance);
             break;
         }
 
@@ -801,7 +821,8 @@
             matches.push({
               sender: message.sender,
               snippet: this.createSnippet(messageText, searchTerms),
-              uuid: message.uuid
+              uuid: message.uuid,
+              wordMatch: searchTerms.some((term) => findWordStartIndex(lowerText, term) !== -1)
             });
           }
         }
@@ -811,13 +832,15 @@
 
       createSnippet(text, searchTerms, snippetLength = 150) {
         const lowerText = text.toLowerCase();
-        let firstMatchIndex = text.length;
+        const firstIndex = (findIndex) => searchTerms
+          .map((term) => findIndex(term))
+          .filter((index) => index !== -1)
+          .reduce((min, index) => Math.min(min, index), text.length);
 
-        for (const term of searchTerms) {
-          const index = lowerText.indexOf(term);
-          if (index !== -1 && index < firstMatchIndex) {
-            firstMatchIndex = index;
-          }
+        // Center on a word-start hit when there is one, not on "report" for "port".
+        let firstMatchIndex = firstIndex((term) => findWordStartIndex(lowerText, term));
+        if (firstMatchIndex === text.length) {
+          firstMatchIndex = firstIndex((term) => lowerText.indexOf(term));
         }
 
         const start = Math.max(0, firstMatchIndex - Math.floor(snippetLength / 2));
@@ -1233,7 +1256,7 @@
 
       const html = results.map((result) => {
         const dateStr = new Date(result.updated_at).toLocaleDateString();
-        const firstMatch = result.matchingMessages[0];
+        const firstMatch = result.matchingMessages.find((match) => match.wordMatch) || result.matchingMessages[0];
 
         let highlightedSnippet = firstMatch ? escapeHtml(firstMatch.snippet) : '';
         for (const term of searchTerms) {
@@ -1421,10 +1444,6 @@
       return div.innerHTML;
     }
 
-    function escapeRegExp(string) {
-      return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    }
-
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', initDrawer);
     } else {
@@ -1437,6 +1456,8 @@
     isToggleShortcut,
     getToggleShortcutLabel,
     getMessageTextParts,
+    findWordStartIndex,
+    compareByRelevance,
     bootstrap
   };
 });
